@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Invoice</title>
+<style>
+@page { size: A4; margin: 0; }
+
+/* global resets */
+html, body { margin:0; padding:0; font-family: Arial, sans-serif; color:#000; background:#fff; }
+* { box-sizing: border-box; } /* ensure consistent sizing everywhere */
+
+/* page wrapper */
+.invoice-page {
+  width:210mm;
+  min-height:297mm;
+  padding:15mm;
+  margin:0 auto;
+  box-sizing:border-box;
+  border:2px solid #000; /* outer page border */
+}
+
+/* header */
+.top-bar { display:flex; justify-content:space-between; font-size:9pt; margin-bottom:6px; }
+.invoice-title { text-align:center; font-weight:700; font-size:14pt; margin:4px 0; }
+.company-name { text-align:center; font-size:20pt; font-weight:800; color:#000000; margin:6px 0; }
+.business-type { text-align:center; font-size:8pt; border:1px solid #000; padding:2px; margin-bottom:6px; }
+.address { text-align:center; font-size:9pt; margin-bottom:8px; }
+
+/* customer */
+.customer-section { border-top:1px solid #000; padding-top:8px; display:flex; justify-content:space-between; font-size:9pt; margin-bottom:8px; }
+.customer-left { width:65%; line-height:1.5; }
+.customer-right { width:32%; background:#bdbaba; padding:8px; box-sizing:border-box; }
+
+/* items wrapper: keep a single outer box */
+.items-table-wrapper { border:1px solid #000; box-sizing:border-box; padding:0; }
+
+/* ----------------- Table layout (responsive, percent widths) ----------------- */
+.items-table {
+  width: 100%;
+  border-collapse: separate;   /* use separate with border-left to draw vertical separators */
+  border-spacing: 0;
+  table-layout: fixed;         /* vital: prevents columns from expanding */
+  font-size: 9pt;
+  margin: 0;
+}
+
+.items-table thead th {
+  padding: 6px 6px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 2px solid #000;
+  background: #fff;
+  vertical-align: bottom;
+  border-left: 1px solid #000;
+  box-sizing: border-box;
+}
+
+.items-table thead th:first-child { border-left: none; }
+
+/* Body cells: no horizontal borders, but vertical separators using left border */
+.items-table tbody td {
+  padding: 6px 6px;
+  border: none; /* no horizontal lines between rows */
+  border-left: 1px solid #000; /* vertical separator between columns */
+  vertical-align: top;
+  box-sizing: border-box;     /* include padding & borders in width calculations */
+  overflow-wrap: anywhere;    /* break long words when necessary */
+  word-break: break-word;
+  white-space: normal;        /* allow wrapping */
+  hyphens: auto;              /* allow hyphenation where supported */
+}
+
+.items-table tbody td:first-child { border-left: none; }
+
+/* Percent column widths that add up to 100% (adjusted for padding & borders) */
+.col-sno    { width: 6%;  text-align: center; }
+.col-model  { width: 44%; }   /* Items — large, will wrap */
+.col-qty    { width: 7%;  text-align: center; }
+.col-mrp    { width: 10%; text-align: center; }
+.col-rate   { width: 14%; text-align: center; }
+.col-amount { width: 19%; text-align: center; }
+
+/* Reduce padding slightly to leave more room */
+.items-table thead th, .items-table tbody td { padding: 4px 6px; }
+
+/* totals */
+.totals-section { border:1px solid #000; border-top:none; margin-top:8px; font-size:9pt; }
+.totals-row { display:flex; border-bottom:1px solid #000; }
+.totals-row:last-child { border-bottom:none; }
+.totals-left { flex:1; padding:6px 8px; border-right:1px solid #000; }
+.totals-label { width:25%; padding:6px 8px; border-right:1px solid #000; font-weight:700; }
+.totals-value { width:20%; padding:6px 8px; text-align:right; }
+
+/* footer */
+.footer-section { margin-top:14px; border-top:1px solid #000; padding-top:8px; display:flex; justify-content:space-between; font-size:8pt; }
+.signature-company { color:#000000; font-weight:700; }
+
+/* print */
+@media print { .invoice-page { border:2px solid #000; } }
+</style>
+</head>
+<body>
+  <div class="invoice-page">
+    <div class="top-bar">
+      <div>GSTIN: </div>
+      <div>(M) 9837002235</div>
+    </div>
+
+    <div class="invoice-title">TAX INVOICE</div>
+    <div class="company-name">Agarwal Traders</div>
+    <div class="business-type">Near Singh Cement, Shabahad road, Rampur (UP), 24490</div>
+    <div class="address"><strong>Authorised Dealer for: </strong>Marico, Reckitt, Emami, etc.</div>
+
+    <div class="customer-section">
+      <div class="customer-left">
+        <div><strong>M/s.</strong> {{ customer_name }}</div>
+        <div><strong>Phone No. :</strong> {{ customer_address }}</div>
+        <div><strong>Address :</strong> Rampur(244901) </div>
+      </div>
+      <div class="customer-right">
+        <div><strong>Invoice No.</strong> {{ invoice_no }}</div>
+        <div><strong>Date :</strong> {{ bill_date }}</div>
+      </div>
+    </div>
+
+    <div class="items-table-wrapper">
+      <table class="items-table" role="table">
+        <thead>
+            <tr>
+              <th class="col-sno">S.No.</th>
+              <th class="col-model">Items</th>
+              <th class="col-qty">Qty.</th>
+              <th class="col-mrp">MRP</th>
+              <th class="col-rate">Rate</th>
+              <th class="col-amount">Amount (Rs.)</th>
+            </tr>
+          </thead>
+        <tbody>
+          {% for r in rows %}
+          <tr>
+            <td class="col-sno">{{ r.sno }}</td>
+            <td class="col-model"><strong>{{ r.model }}</strong></td>
+            <td class="col-qty">{{ r.qty }}</td>
+            <td class="col-mrp">{{ r.mrp }}</td>
+            <td class="col-rate">{{ r.rate }}</td>
+            <td class="col-amount">{{ r.amount }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="totals-section">
+      <div class="totals-row">
+        <div class="totals-left"><strong>Total Rs. (in words)</strong> {{ total_words }}</div>
+        <div class="totals-label">TOTAL</div>
+        <div class="totals-value">{{ total }}</div>
+      </div>
+      <div class="totals-row">
+        <div class="totals-left"></div>
+        <div class="totals-label">CGST@0%</div>
+        <div class="totals-value">0</div>
+      </div>
+      <div class="totals-row">
+        <div class="totals-left"></div>
+        <div class="totals-label">SGST@0%</div>
+        <div class="totals-value">0</div>
+      </div>
+      <div class="totals-row">
+        <div class="totals-left"></div>
+        <div class="totals-label">IGST@0%</div>
+        <div class="totals-value">0</div>
+      </div>
+      <div class="totals-row">
+        <div class="totals-left"></div>
+        <div class="totals-label">G. TOTAL</div>
+        <div class="totals-value">{{ total }}</div>
+      </div>
+    </div>
+
+    <div class="footer-section">
+      <div></div>
+      <div class="signature">
+        <div class="signature-company">For Agarwal Traders</div>
+        <div>Auth. Signature</div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
